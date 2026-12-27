@@ -97,7 +97,7 @@ export function Connect({ code, save, initialCode = '' }) {
     >
       <p>
         Display bot replies across local OpenMausBot conversations, including non-trading threads. The
-        feed refreshes every 10 seconds. Messages stay on this computer.
+        feed refreshes every 10 seconds. Chat opens individual threads, including your messages. Sending uses the bot’s configured AI provider and tools. Keep credentials out of chat.
       </p>
       {code ? (
         <button type="button" className="primary" onClick={() => save('')}>
@@ -118,7 +118,7 @@ export function Connect({ code, save, initialCode = '' }) {
           </label>}
           <p>
             {!desktop && 'Enter the code printed in the HyperMaus Trading window. '}
-            This read-only connection ends when you reload or close the desk.
+            This connection ends when you reload or close the desk.
           </p>
           {error && (
             <p className="red" role="alert">
@@ -187,7 +187,7 @@ export function Setup({ network, user, code, connect, applyAccount, d, done }) {
           </div>
           <div className="roadmap">
             <div><Users/><span><b>Build your team</b>Preview seven OpenMausBot roles before installing.</span></div>
-            <div><Radio/><span><b>Read your bot messages</b>Bring local replies into one live feed.</span></div>
+            <div><Radio/><span><b>Message your bots</b>Chat directly or follow replies in one feed.</span></div>
             <div><ChartCandlestick/><span><b>Choose your market</b>Follow live charts, positions, fills and account performance.</span></div>
           </div>
         </>}

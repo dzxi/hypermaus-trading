@@ -1,3 +1,4 @@
+import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -68,8 +69,12 @@ for (const file of [
 }
 writeFileSync('release/ThirdPartyNotices.txt', notices.join('\n\n'))
 assets['ThirdPartyNotices.txt'] = 'release/ThirdPartyNotices.txt'
+await build({
+  entryPoints: ['server.mjs'], bundle: true, platform: 'node', format: 'esm',
+  outfile: 'release/server.mjs', legalComments: 'inline',
+})
 const config = {
-  main: 'server.mjs',
+  main: 'release/server.mjs',
   mainFormat: 'module',
   output: 'release/desk.exe',
   disableExperimentalSEAWarning: true,

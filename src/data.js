@@ -85,7 +85,8 @@ export function useDesk(network, user, coin, frame, code) {
         return {
           coin: name,
           volume: +c.dayNtlVlm,
-          funding: +c.funding * 100,
+          funding: c.funding == null ? null : +c.funding * 100,
+          oi: c.openInterest == null ? null : +c.openInterest * +c.markPx,
           change: +c.prevDayPx > 0 ? (+c.markPx / +c.prevDayPx - 1) * 100 : null,
           mark: +c.markPx,
         }

@@ -261,7 +261,7 @@ export function Stats({ account: a, show }) {
     </div>
   )
 }
-export function Feed({ events, local, connect, expand, expanded = false, onMarket, status }) {
+export function Feed({ chat, events, local, connect, expand, expanded = false, onMarket, status }) {
   const [filter, setFilter] = useState('All'),
     [q, search] = useState(''),
     [find, setFind] = useState(expanded),
@@ -379,6 +379,9 @@ export function Feed({ events, local, connect, expand, expanded = false, onMarke
           </button>
         )}
       </div>
+      <div className="chat-action"><button className="primary" onClick={chat}>
+        <MessageSquareText size={16}/>Message a bot
+      </button></div>
       <button className="source" onClick={connect}>
         <Radio size={16} />
         {local ? 'Manage OpenMausBot' : 'Connect OpenMausBot'}

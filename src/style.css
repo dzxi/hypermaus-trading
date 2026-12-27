@@ -1245,3 +1245,137 @@ dialog:has(.guide) header h2 { font-size: 13px; color: #bbb; letter-spacing: 0; 
 .guide button:disabled { opacity: .65; cursor: wait; }
 .guide .actions button, .guide form > .primary { font-size: 13px; height: 40px; border-radius: 9px; }
 @media(max-width:390px){ .controls .primary svg, .mode .dot {display:none} .controls { gap: 3px; } .guide .actions { gap: 6px; } }
+
+.chat-action { padding: 10px 16px; }
+.chat-action button { width: 100%; }
+.chat-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0,1fr);
+  height: min(68dvh,650px);
+  background: #111;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.chat-layout aside {
+  background: #1b1b1b;
+  overflow-y: auto;
+  padding: 12px 8px;
+  border-right: 1px solid var(--border);
+}
+.chat-layout small { display:block; color:var(--muted); font-size:11px; line-height:1.5; }
+.chat-layout aside > small { letter-spacing:1.3px; margin:6px 10px 13px; }
+.chat-layout aside button {
+  width:100%;
+  padding:12px 8px;
+  text-align:left;
+  justify-content:flex-start;
+  font-size:13px;
+  border-radius:9px;
+}
+.chat-layout aside span, .chat-layout aside button small {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.chat-layout aside .current { background:#203550; color:#acd5ff; }
+.conversation { display:flex; flex-direction:column; min-height:0; padding:14px; }
+.conversation select { background:#1c1c1c; }
+.thread { flex:1; overflow-y:auto; padding:10px 4px; }
+.welcome { text-align:center; margin:6% auto; }
+.welcome b { display:block; margin-top:10px; }
+.bubble {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  font-size:13px;
+  line-height:1.55;
+  background:#222;
+  padding:10px 14px;
+  width:fit-content;
+  max-width:90%;
+  margin:10px 0;
+  border-radius:14px 14px 14px 3px;
+}
+.bubble.user { background:#173961; margin-left:auto; border-radius:14px 14px 3px; }
+.bubble small { color:var(--link); margin-bottom:4px; }
+.composer { border:1px solid #383838; border-radius:12px; background:var(--surface); padding:10px; }
+.composer:focus-within { border-color:#3978b7; }
+.composer textarea {
+  width:100%; height:72px; resize:none; background:transparent; color:white;
+  border:0; outline:0; font:inherit; font-size:14px; line-height:1.45; padding:5px;
+}
+.send-row,.starters,.plan-head,.ladder { display:flex; gap:8px; align-items:center; }
+.send-row,.plan-head { justify-content:space-between; }
+.send-row small { overflow-wrap:anywhere; }
+.send-row button:disabled { opacity:.5; cursor:default; }
+.starters { flex-wrap:wrap; margin-bottom:5px; }
+.starters button,.plan-btn,.ladder span {
+  color:var(--link); background:#1b2b3e; border-radius:7px; font-size:12px; padding:7px 9px;
+}
+.starters button:hover,.plan-btn:hover { background:#284665; }
+.scanner { overflow:auto; max-height:55dvh; }
+.scan-row {
+  display:grid; grid-template-columns:1.1fr 1.3fr .8fr 1fr 1fr .9fr;
+  text-align:right; align-items:center; font-size:13px; padding:12px 5px; gap:6px;
+  flex:1; min-width:590px;
+}
+.scan-row b { display:flex; align-items:center; gap:8px; }
+.scan-line,.labels { min-width:680px; border-bottom:1px solid #292929; }
+.scan-line { display:flex; gap:12px; align-items:center; }
+.labels {
+  text-align:left; position:sticky; top:0; background:var(--surface); z-index:1;
+  padding-right:88px; font-size:12px; color:var(--muted);
+}
+.labels button { justify-content:flex-end; gap:2px; }
+.labels .active,.plan-head button { color:var(--link); }
+.plan-head select { width:100px; }
+.plan-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 12px; }
+.ladder { flex-wrap:wrap; margin:10px 0; }
+.ladder b { color:white; margin-left:5px; }
+@media(max-width:700px){
+  .chat-layout { grid-template-columns:100%; height:71dvh; }
+  .chat-layout aside { display:none; }
+  .conversation { padding:8px; }
+  .plan-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .plan-head { flex-wrap:wrap; font-size:12px; }
+  .plan-head select { width:85px; padding:8px; }
+  .plan-fields label { margin:8px 0; font-size:12px; }
+  .scan-line,.scan-row { min-width:0; }
+  .scan-row { grid-template-columns:1fr 1fr 1fr; font-size:11px; padding:10px 0; white-space:normal; }
+  .scan-row b { gap:3px; }
+  .scan-row span:nth-child(4) { text-align:left; }
+  .scan-line { gap:4px; }
+  .plan-btn { padding:6px; font-size:11px; gap:3px; }
+  .labels { padding-right:62px; }
+  .labels button:nth-child(4) { justify-content:start; }
+  .starters button { font-size:11px; padding:6px; gap:3px; }
+}
+
+.pilot-head,.pilot-head>span,.pilot-buttons,.pilot-quote,.pilot-numbers {
+ display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.pilot-head>span {font-size:13px}
+.pilot-head .segments button {padding:0 14px}
+.pilot-head .selected {color:var(--link);background:#18324d}
+.pilot-grid {display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.pilot-grid section {min-width:0}
+.pilot-card,.pilot-log {background:#101113;border:1px solid #333;border-radius:14px;padding:17px}
+.pilot-quote strong {display:block;font-size:24px;margin:5px 0 15px}
+.pilot small,.pilot time {font-size:11px;color:#aaa}
+.pilot-numbers {border-top:1px solid #303030;padding-top:12px}
+.pilot-numbers b {font-size:13px;display:block;margin-top:6px}
+.pilot-fields {display:grid;grid-template-columns:1fr 1fr;column-gap:12px;margin:12px 0}
+.pilot-fields label {margin:6px 0;min-width:0}
+.pilot-buttons button {flex:1}
+.pilot-log {max-height:465px;overflow-y:auto;overflow-anchor:none}
+.pilot-log article {display:flex;gap:12px;border-top:1px solid #282828;padding:12px 0}
+.pilot-log article:first-of-type {margin-top:15px}
+.pilot-log article p {margin:4px 0 0;overflow-wrap:anywhere}
+.pilot-log time {float:right}
+.pilot p {overflow-wrap:anywhere}
+.pilot button:disabled {cursor:default;opacity:.65}
+@media(max-width:1250px){nav button {padding-inline:6px}nav{gap:3px}.top-inner{gap:12px}}
+@media(max-width:1100px){nav :is(svg,img){display:none}}
+@media(max-width:720px){.pilot-grid{grid-template-columns:1fr}.pilot-head,.pilot-buttons{flex-wrap:wrap}.pilot-head .segments button{padding:0 8px}.pilot-numbers b{font-size:11px}.pilot-quote strong{font-size:19px}nav{overflow-x:auto;max-width:100%}nav button{padding-inline:4px}}
+.pilot-quote .spark {position:static;width:42%;height:48px;pointer-events:none}
+.pilot-buttons .mode {gap:6px}
+.pilot-buttons .mode svg {margin:0}

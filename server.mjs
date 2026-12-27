@@ -1,3 +1,4 @@
+import { pilot } from './pilot.mjs'
 import { createServer } from 'node:http'
 import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -47,6 +48,88 @@ export function messages(dir) {
   }
 }
 
+// Keep user-authored text out of the aggregate feed. Read one conversation on demand.
+export function conversations(dir) {
+  const bots = JSON.parse(readFileSync(join(dir, 'bots.json'), 'utf8'))
+  return bots.flatMap(({ id, name, color, threadId, tasks = [] }) => {
+    const threads = new Map([[threadId, 'Main']])
+    for (const task of tasks) threads.set(task.threadId, task.title || 'Task')
+    return [...threads].filter(([thread]) => thread && id).map(([thread, title]) =>
+      ({ id, name, color, thread, title }))
+  })
+}
+
+export function history(dir, thread) {
+  const db = new DatabaseSync(join(dir, 'messages.db'), { readOnly: true })
+  try {
+    return db.prepare(`SELECT id,at,role,text FROM messages
+      WHERE thread_id=? AND role IN ('user','bot') AND kind IN ('text','options','digest')
+      AND length(text)>0 ORDER BY at DESC, rowid DESC LIMIT 80`).all(thread).reverse()
+  } finally {
+    db.close()
+  }
+}
+
+export function deliver({ id, thread, text, sendId }, run = execFile) {
+  const cli = process.env.HYPERMAUS_CLI || join(process.env.LOCALAPPDATA || homedir(),
+    'Programs', 'openmausbot', 'resources', 'server', 'openmausbot.js')
+  const localPort = process.env.HYPERMAUS_BOT_PORT || '8799'
+  return new Promise((resolve, reject) => {
+    const child = run(packaged ? 'node.exe' : process.execPath,
+      [cli, 'send', '--port', localPort, '--bot', id, '--task', thread, '--send-id', sendId, '-'],
+      { windowsHide: true, timeout: 20000 }, error => error ? reject(error) : resolve())
+    child.stdin.on('error', reject)
+    child.stdin.end(text)
+  })
+}
+
+const pending = new Set()
+export async function chat(req, send, dir, dispatch = deliver) {
+  const json = data => send(200, JSON.stringify(data), 'application/json')
+  try {
+    const targets = conversations(dir)
+    if (req.method === 'GET') {
+      const thread = new URL(req.url, 'http://localhost').searchParams.get('thread')
+      if (!thread) return json(targets)
+      if (!targets.some(t => t.thread === thread)) return send(404, 'Conversation unavailable.')
+      return json(history(dir, thread))
+    }
+    if (req.method !== 'POST') return send(405)
+    if (req.headers.origin !== 'http://' + req.headers.host) return send(403)
+    if (req.headers['content-type'] !== 'application/json') return send(415)
+    const chunks = []
+    let size = 0
+    for await (const chunk of req) {
+      if ((size += chunk.length) > 16384) return send(413, 'Message too long.')
+      chunks.push(chunk)
+    }
+    let body
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString())
+    } catch {
+      return send(400, 'Invalid request.')
+    }
+    const { id, thread, text, sendId } = body || {}
+    if (typeof text !== 'string' || !text.trim() || text.length > 3000 ||
+        typeof sendId !== 'string' || !/^[a-f0-9-]{36}$/.test(sendId))
+      return send(400, 'Check message and retry.')
+    if (!targets.some(t => t.id === id && t.thread === thread))
+      return send(404, 'Refresh your bot list.')
+    if (pending.has(thread)) return send(409, 'A message is still being sent.')
+    pending.add(thread)
+    try {
+      await dispatch({ id, thread, text: text.trim(), sendId })
+      return json({ sent: true })
+    } catch {
+      return send(502, 'Delivery unconfirmed. Check OpenMausBot and CLI sign-in before retrying.')
+    } finally {
+      pending.delete(thread)
+    }
+  } catch {
+    return send(503, 'Could not load local conversations. Check OpenMausBot Desktop.')
+  }
+}
+
 const server = createServer((req, res) => {
   const send = (status, body = '', type = 'text/plain') => {
     res.writeHead(status, {
@@ -61,6 +144,15 @@ const server = createServer((req, res) => {
   }
   if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host)) return send(403)
   const file = req.url.split('?')[0]
+  if (file === '/api/pilot') {
+    if (req.headers['x-desk-code'] !== pin) return send(403, 'Check the current desk code.')
+    return pilot(req, send, () => conversations(join(homedir(), '.openmausbot')))
+      .catch(() => send(500, 'Check the local trading service.'))
+  }
+  if (file === '/api/chat') {
+    if (req.headers['x-desk-code'] !== pin) return send(403, 'Reconnect with the current desk code.')
+    return chat(req, send, join(homedir(), '.openmausbot'))
+  }
   if (file === '/api/setup') {
     if (req.headers['x-desk-code'] !== pin) return send(403, 'Check the code in the HyperMaus window.')
     if (req.method === 'POST') {

@@ -1,6 +1,10 @@
+import {Pilot,usePilot,preview} from './Pilot'
+import { Chat } from './Chat'
+import { Markets } from './Markets'
 import React, { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Activity,
   LayoutDashboard,
   ChartCandlestick,
   History,
@@ -14,7 +18,7 @@ import {
 import '@fontsource-variable/inter'
 import './style.css'
 import { useDesk } from './data'
-import { openTrade, settle, price, usd, signed, pct } from './desk'
+import { openTrade, settle, price, usd, signed } from './desk'
 import { Stats, Feed, Modal, Coin, tint, IconButton, Spark, Avatar } from './ui'
 import { Chart } from './Chart'
 import { Account, Connect, Setup, firstDialog, rememberSetup } from './Setup'
@@ -116,36 +120,6 @@ function Ledger({ account: a, tab, setTab, onMarket, onClose, paper, standalone 
         </div>
       )}
     </section>
-  )
-}
-function MarketPicker({ markets, choose }) {
-  const [q, set] = useState('')
-  const matches = markets.filter((m) =>
-    (m.coin + ' ' + (m.name || '')).toLowerCase().includes(q.trim().toLowerCase()),
-  )
-  return (
-    <>
-      <input
-        autoFocus
-        type="search"
-        placeholder="Search markets"
-        aria-label="Search markets"
-        value={q}
-        onChange={(e) => set(e.target.value)}
-      />
-      <div className="choices">
-        {matches.map((m) => (
-          <button key={m.coin} onClick={() => choose(m.coin)}>
-            <Coin coin={m.coin} />
-            <b>{m.coin}-PERP</b>
-            <span className="spacer" />
-            {price(m.mark)}
-            <span className={tint(m.change)}>{pct(m.change)}</span>
-          </button>
-        ))}
-        {!matches.length && <div className="empty">No matching markets</div>}
-      </div>
-    </>
   )
 }
 function Ticket({ d, coin, close, finish }) {
@@ -268,8 +242,8 @@ function Ticket({ d, coin, close, finish }) {
   )
 }
 function App() {
-  const [dialog, show] = useState(firstDialog),
-    [network, setNetwork] = useState('Mainnet'),
+  const [dialog, show] = useState(preview?'Autopilot':firstDialog),
+    [network, setNetwork] = useState(preview?'Paper':'Mainnet'),
     [user, watch] = useState(''),
     [coin, select] = useState('BTC'),
     [frame, setFrame] = useState('1h'),
@@ -278,6 +252,7 @@ function App() {
     [closing, setClosing] = useState(),
     [code, connect] = useState(''),
     [toast, notify] = useState('')
+  const pilot = usePilot(code)
   const d = useDesk(network, user, coin, frame, code)
   useEffect(() => {
     function escape(e) {
@@ -314,7 +289,13 @@ function App() {
       show('Close position')
     },
   }
+  const [draft, setDraft] = useState()
+  function chat(message) {
+    setDraft(message)
+    show('Message a bot')
+  }
   const feed = {
+    chat: () => chat(),
     events: d.events,
     local: !!code,
     connect: () => show('OpenMausBot'),
@@ -342,6 +323,7 @@ function App() {
               [ChartCandlestick, 'Markets'],
               [Avatar, 'Bots'],
               [History, 'History'],
+              [Activity, 'Autopilot'],
             ].map(([I, n]) => (
               <button
                 key={n}
@@ -354,7 +336,7 @@ function App() {
                 }}
               >
                 <I size={n === 'Bots' ? 21 : 17} />
-                {n}
+                {n}{n === "Autopilot" && (pilot.remote.running || pilot.demo?.running) && <i className="dot" />}
               </button>
             ))}
           </nav>
@@ -430,9 +412,11 @@ function App() {
         <Modal
           title={dialog}
           close={close}
-          wide={['History', 'Positions', 'Performance'].includes(dialog)}
+          wide={['History', 'Positions', 'Performance', 'Markets', 'Message a bot','Autopilot'].includes(dialog)}
         >
-          {dialog === 'Markets' && <MarketPicker markets={d.markets} choose={choose} />}
+          {dialog === 'Autopilot' && <Pilot {...{pilot, code, connect}} />}
+          {dialog === 'Markets' && <Markets markets={d.markets} {...{ choose, network, chat }} />}
+          {dialog === 'Message a bot' && <Chat {...{ code, connect, network, draft }} market={d.m} updated={d.updated} />}
           {dialog === 'Bot feed' && <Feed {...feed} expanded />}
           {dialog === 'OpenMausBot' && (
             <Connect

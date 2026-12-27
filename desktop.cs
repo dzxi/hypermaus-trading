@@ -97,7 +97,7 @@ sealed class TradingWindow : Form {
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.AddWebResourceRequestedFilter(origin + "/api/*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (sender, e) => {
-                if (e.Request.Uri == origin + "/api/messages" || e.Request.Uri == origin + "/api/setup")
+                if (new Uri(e.Request.Uri).GetLeftPart(UriPartial.Path) == origin + "/api/chat" || e.Request.Uri == origin + "/api/pilot" || e.Request.Uri == origin + "/api/messages" || e.Request.Uri == origin + "/api/setup")
                     e.Request.Headers.SetHeader("X-Desk-Code", code[code.Length - 1]);
             };
             core.NavigationStarting += (sender, e) => { e.Cancel = e.Uri != origin + "/"; };

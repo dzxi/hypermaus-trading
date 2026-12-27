@@ -190,7 +190,7 @@ export function Chart({
             24h Volume<b>${compact(m.volume)}</b>
           </label>
           <label>
-            Funding / 1h<b className={m.funding < 0 ? 'red' : 'green'}>{m.funding.toFixed(4)}%</b>
+            Funding / 1h<b className={m.funding < 0 ? 'red' : 'green'}>{Number.isFinite(m.funding) ? m.funding.toFixed(4) + '%' : '—'}</b>
           </label>
         </div>
       </div>
