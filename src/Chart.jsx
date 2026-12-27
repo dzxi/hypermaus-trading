@@ -51,7 +51,7 @@ function Canvas({ bars, trades, coin, frame, line, ma, volume, entry, reset }) {
         rightOffset: 4,
         fixRightEdge: false,
       },
-      localization: { locale: 'en-US', priceFormatter: (n) => price(n).slice(1) },
+      localization: { locale: 'en-US', priceFormatter: (n) => price(n).replace('$', '') },
     })
     const series = chart.addSeries(line ? AreaSeries : CandlestickSeries, {
       upColor: up,

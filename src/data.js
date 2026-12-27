@@ -5,31 +5,33 @@ import {
   liveAccount,
   checkStops,
   paperMarkets,
-  seed,
+  loadPaper,
   paperPerformance,
   candles,
 } from './desk'
 
 const empty = { positions: [], orders: [], history: [], points: [], balance: [] }
 const storage = 'hypermaus-paper-v1'
-function getBook() {
-  const raw = localStorage.getItem(storage)
-  return raw ? JSON.parse(raw) : seed(Date.now())
-}
+const getBook = () => loadPaper(() => localStorage.getItem(storage))
 function usePaper(active) {
-  const [book, update] = useState(getBook),
+  const [initial] = useState(getBook),
+    [book, update] = useState(initial.book),
     [tick, setTick] = useState(0),
-    [warning, warn] = useState('')
+    [warning, warn] = useState(initial.warning)
   useEffect(() => {
+    if (warning) return
     try {
       localStorage.setItem(storage, JSON.stringify(book))
     } catch {
       warn('Browser storage full. New paper trades may be lost on reload.')
     }
-  }, [book])
+  }, [book, warning])
   useEffect(() => {
     const sync = (e) => {
-      if (e.key === storage && e.newValue) update(getBook())
+      if (e.key !== storage) return
+      const saved = getBook()
+      warn(saved.warning)
+      if (!saved.warning) update(saved.book)
     }
     window.addEventListener('storage', sync)
     const timer = setInterval(() => setTick((t) => t + 1), 4000)
@@ -79,12 +81,12 @@ export function useDesk(network, user, coin, frame, code) {
     return meta.universe
       .map(({ name, isDelisted }, i) => {
         const c = ctx[i]
-        if (isDelisted || !c || +c.markPx <= 0) return null
+        if (isDelisted || !c || !Number.isFinite(+c.markPx) || +c.markPx <= 0) return null
         return {
           coin: name,
           volume: +c.dayNtlVlm,
           funding: +c.funding * 100,
-          change: (+c.markPx / +c.prevDayPx - 1) * 100,
+          change: +c.prevDayPx > 0 ? (+c.markPx / +c.prevDayPx - 1) * 100 : null,
           mark: +c.markPx,
         }
       })

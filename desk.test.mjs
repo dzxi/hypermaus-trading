@@ -9,6 +9,8 @@ import {
   openTrade,
   paperMarkets,
   paperPerformance,
+  loadPaper,
+  price,
   settle,
   seed,
   pnl,
@@ -20,6 +22,32 @@ import { messages } from './server.mjs'
 
 const quotes = paperMarkets(0)
 const ticket = { coin: 'HYPE', size: 10, side: 'Long', stop: 30 }
+test('negative chart ticks format correctly and unavailable quotes cannot fill a trade', () => {
+  assert.equal(price(-10), '-$10.00')
+  assert.equal(price(NaN), '—')
+  for (const mark of [-1, 0, Infinity, NaN]) {
+    assert.throws(() =>
+      openTrade(seed(0), [{ coin: 'HYPE', mark }], { ...ticket, side: 'Short', stop: 40 }, 1),
+    )
+  }
+})
+test('paper startup keeps good saves and leaves unreadable saves untouched', () => {
+  const good = seed(10)
+  assert.deepEqual(loadPaper(() => JSON.stringify(good)).book, good)
+  assert.equal(loadPaper(() => null).warning, '')
+  for (const read of [
+    () => '{',
+    () => '{"positions":null}',
+    () => JSON.stringify({ ...good, positions: [{ ...good.positions[0], coin: 'missing' }] }),
+    () => {
+      throw Error('Storage unavailable')
+    },
+  ]) {
+    const result = loadPaper(read)
+    assert.ok(result.warning)
+    assert.ok(Number.isFinite(paperPerformance(result.book, quotes, Date.now()).equity))
+  }
+})
 test('review cannot mutate the paper book and stop fills only once', () => {
   const initial = seed(100)
   const b = openTrade(initial, quotes, ticket, 101)
@@ -136,7 +164,9 @@ test('local feed includes task replies but excludes user input and tool activity
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(
     join(dir, 'bots.json'),
-    JSON.stringify([{ name: 'Desk Lead', color: 'blue', id: 'a', threadId: 't', tasks: [{ threadId: 't2' }] }]),
+    JSON.stringify([
+      { name: 'Desk Lead', color: 'blue', id: 'a', threadId: 't', tasks: [{ threadId: 't2' }] },
+    ]),
   )
   writeFileSync(join(dir, 'groups.json'), '[]')
   const db = new DatabaseSync(join(dir, 'messages.db'))

@@ -298,7 +298,6 @@ function Account({ network, user, apply }) {
             Public account address (optional)
             <input
               placeholder="0x…"
-              maxLength={42}
               pattern="0x[a-fA-F0-9]{40}"
               title="Enter a 42-character public address"
               value={address}
@@ -353,7 +352,7 @@ function Connect({ code, save }) {
             />
           </label>
           <p>
-            Open Start HyperMaus.cmd and use the code in its window with the dashboard it opens. This
+            Enter the code printed in the HyperMaus Trading window. This
             read-only connection ends when you refresh the page.
           </p>
           {error && (
@@ -571,8 +570,8 @@ function App() {
                 >
                   HyperGrok desk
                 </a>{' '}
-                by Andrew Wilkinson and Galleon Labs. Run <code>npm run team</code> to prepare the seven
-                OpenMausBot roles.
+                by Andrew Wilkinson and Galleon Labs. Use the team setup option in the HyperMaus Trading
+                window or Setup.cmd to prepare the seven OpenMausBot roles.
               </p>
             </div>
           )}

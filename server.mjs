@@ -1,11 +1,14 @@
 import { createServer } from 'node:http'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, extname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
+import * as sea from 'node:sea'
+import { createInterface } from 'node:readline'
 
+const packaged = sea.isSea()
 const pin = randomBytes(8).toString('hex')
 let port = 4317
 const types = {
@@ -74,22 +77,63 @@ const server = createServer((req, res) => {
   if (file !== '/' && file !== '/mouse.svg' && !/^\/assets\/[\w.-]+$/.test(file)) return send(404)
   try {
     const path = 'dist' + (file === '/' ? '/index.html' : file)
-    send(200, readFileSync(path), types[extname(path)])
+    const data = packaged
+      ? Buffer.from(sea.getAsset(path))
+      : readFileSync(new URL(path, import.meta.url))
+    send(200, data, types[extname(path)])
   } catch {
     send(404)
   }
 })
-if (import.meta.main) {
+
+function setupTeam() {
+  const cwd = join(process.env.LOCALAPPDATA, 'HyperMaus Trading', 'desk')
+  for (const asset of sea.getAssetKeys()) {
+    if (!asset.startsWith('desk/')) continue
+    const file = join(cwd, asset.slice(5))
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, new Uint8Array(sea.getAsset(asset)))
+  }
+  const child = spawn(process.env.ComSpec, ['/d', '/c', 'setup.cmd'], { cwd, stdio: 'inherit' })
+  child.on('error', (error) => console.error('Could not launch team setup.', error.message))
+}
+
+if (packaged || import.meta.main) {
   server.on('error', (error) => {
     if (error.code === 'EADDRINUSE' && port < 4320) server.listen(++port, '127.0.0.1')
     else throw error
   })
   server.on('listening', () => {
     const url = 'http://127.0.0.1:' + port
-    if (process.argv.includes('--open') && process.platform === 'win32')
-      execFile('rundll32.exe', ['url.dll,FileProtocolHandler', url])
+    if (
+      process.platform === 'win32' &&
+      (packaged || process.argv.includes('--open')) &&
+      !process.argv.includes('--no-open')
+    )
+      execFile(
+        join(process.env.SystemRoot, 'System32', 'rundll32.exe'),
+        ['url.dll,FileProtocolHandler', url],
+        (error) => {
+          if (error) console.log('Open the local address above in your browser.')
+        },
+      )
     console.log('HyperMaus Trading   ' + url)
     console.log('Private local MausBot feed code (changes on restart): ' + pin)
+    console.log('Keep this window open while using the dashboard. Press Ctrl+C to exit.')
+    if (packaged && process.stdin.isTTY) {
+      console.log('To set up the seven OpenMausBot roles, type setup and press Enter.')
+      const input = createInterface({ input: process.stdin, output: process.stdout })
+      input.on('SIGINT', () => process.exit())
+      input.on('line', (line) => {
+        if (line.trim().toLowerCase() !== 'setup') return
+        input.close()
+        try {
+          setupTeam()
+        } catch (error) {
+          console.error('Could not prepare the desk.', error.message)
+        }
+      })
+    }
   })
   server.listen(port, '127.0.0.1')
 }

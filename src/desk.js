@@ -8,8 +8,9 @@ export const usd = (n, d = 2) =>
         minimumFractionDigits: d,
         maximumFractionDigits: d,
       })
-export const digits = (n) => (n >= 10 ? 2 : Math.max(4, 4 - Math.floor(Math.log10(n || 1))))
-export const price = (n) => usd(n, digits(n))
+export const digits = (n) =>
+  Math.abs(n) >= 10 ? 2 : Math.min(12, Math.max(4, 4 - Math.floor(Math.log10(Math.abs(n) || 1))))
+export const price = (n) => (Number.isFinite(n) ? usd(n, digits(n)) : '—')
 export const signed = (n) => (n == null ? '—' : (n >= 0 ? '+' : '−') + usd(Math.abs(n)))
 export const pct = (n) => (n == null ? '—' : (n >= 0 ? '+' : '') + n.toFixed(2) + '%')
 export const compact = (n) =>
@@ -115,6 +116,33 @@ export function seed(now) {
     ],
   }
 }
+export function loadPaper(read) {
+  try {
+    const raw = read()
+    if (raw == null) return { book: seed(Date.now()), warning: '' }
+    const book = JSON.parse(raw)
+    const known = (p) => specs.some(([coin]) => coin === p.coin)
+    if (
+      Number.isFinite(book.cash) &&
+      book.positions.every(
+        (p) =>
+          known(p) &&
+          [p.size, p.entry, p.stop].every((n) => Number.isFinite(n) && n > 0) &&
+          ['Long', 'Short'].includes(p.side),
+      ) &&
+      book.history.every((p) => known(p) && Number.isFinite(p.profit) && Number.isFinite(p.exit)) &&
+      book.events.every((e) => typeof e.text === 'string' && typeof e.bot === 'string')
+    )
+      return { book, warning: '' }
+  } catch {
+    // Browser storage can be blocked or contain a partial save.
+  }
+  return {
+    book: seed(Date.now()),
+    warning:
+      'Could not read the saved portfolio. Using a temporary paper account. Changes last until reload.',
+  }
+}
 export function paperPerformance(book, markets, now) {
   const prices = new Map(markets.map((m) => [m.coin, m.mark]))
   const positions = book.positions.map((p) => ({
@@ -198,7 +226,8 @@ export function openTrade(book, markets, ticket, at) {
   const { coin, side, size, stop } = ticket,
     entry = markets.find((m) => m.coin === coin)?.mark
   if (
-    !entry ||
+    !Number.isFinite(entry) ||
+    entry <= 0 ||
     !['Long', 'Short'].includes(side) ||
     !Number.isFinite(size) ||
     size <= 0 ||
@@ -230,6 +259,7 @@ export function openTrade(book, markets, ticket, at) {
 export function checkStops(book, markets, at) {
   for (const p of book.positions) {
     const mark = markets.find((m) => m.coin === p.coin)?.mark
+    if (!Number.isFinite(mark) || mark <= 0) continue
     if (p.side === 'Long' ? mark <= p.stop : mark >= p.stop)
       book = settle(book, p, mark, at, 'Stop triggered on')
   }
@@ -298,31 +328,27 @@ export async function liveAccount(network, user, signal) {
     mark: Math.abs(+p.positionValue / +p.szi),
   }))
   const perp = (f) => !f.coin.startsWith('@') && !f.coin.includes('/') && !f.coin.includes(':')
-  const history = fills
-    .filter(perp)
-    .map((f) => ({
-      coin: f.coin,
-      side: f.dir,
-      buy: f.side === 'B',
-      size: +f.sz,
-      exit: +f.px,
-      profit: +f.closedPnl,
-      fee: +f.fee,
-      at: f.time,
-    }))
+  const history = fills.filter(perp).map((f) => ({
+    coin: f.coin,
+    side: f.dir,
+    buy: f.side === 'B',
+    size: +f.sz,
+    exit: +f.px,
+    profit: +f.closedPnl,
+    fee: +f.fee,
+    at: f.time,
+  }))
   const equity = +state.marginSummary.accountValue
   return {
     positions,
     history,
-    orders: orders
-      .filter(perp)
-      .map((o) => ({
-        coin: o.coin,
-        side: o.side === 'B' ? 'Buy' : 'Sell',
-        size: +o.sz,
-        limit: +o.limitPx,
-        at: o.timestamp,
-      })),
+    orders: orders.filter(perp).map((o) => ({
+      coin: o.coin,
+      side: o.side === 'B' ? 'Buy' : 'Sell',
+      size: +o.sz,
+      limit: +o.limitPx,
+      at: o.timestamp,
+    })),
     equity,
     day: points.length > 1 ? points.at(-1) - points[0] : null,
     points,

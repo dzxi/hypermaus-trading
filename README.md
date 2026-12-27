@@ -2,7 +2,15 @@
 
 A local Hyperliquid terminal for OpenMausBot. Starts in **paper trading** with sample conversations, simulated quotes, and a practice portfolio. The app contains no exchange signer and never submits an exchange order.
 
-## Quick setup on Windows
+## Windows x64 download
+
+Download **HyperMaus-Trading-win-x64.exe** from the [latest release](https://github.com/dzxi/hypermaus-trading/releases/latest) and double-click it. The EXE includes the dashboard and its Node.js runtime. It opens your default browser and prints a local URL and a private feed code. Leave the console open while using the app. Press Ctrl+C to stop it.
+
+For the optional seven-role desk, install Node.js 24.2 or later and open OpenMausBot Desktop. Type `setup` in the EXE window and press Enter. The installer extracts the desk manuals to `%LOCALAPPDATA%\HyperMaus Trading\desk` and previews the changes before sign-in. Keep that folder for the bots to use.
+
+The Windows executable is unsigned. Compare the output of `Get-FileHash .\HyperMaus-Trading-win-x64.exe` with the release checksum to verify your download.
+
+## Run from source on Windows
 
 1. Clone this repository or choose **Code → Download ZIP** on GitHub and extract it.
 2. Install [Node.js](https://nodejs.org/download/) 24.2 or later with npm.
@@ -13,9 +21,11 @@ A local Hyperliquid terminal for OpenMausBot. Starts in **paper trading** with s
 
 For a clean checkout, run `npm ci --ignore-scripts` followed by `npm start`. Use the browser URL printed by that server. Run `npm test` to check the simulator, feed reader and account adapter.
 
+To build the EXE from source, use Node.js 26 x64 on Windows and run `npm run build:exe` after installing the locked dependencies. The build retrieves the matching Node.js license and writes the EXE and notices to `release/`.
+
 ## Read your bots
 
-1. In the dashboard launched by the shortcut, open **Bots → Connect OpenMausBot**.
+1. In the dashboard, open **Bots → Connect OpenMausBot**.
 2. Enter the private code printed in the matching terminal. Keep this code private. Anyone on the computer with that code can read the feed while that server runs.
 3. Search all replies or choose one bot. Use **Manage OpenMausBot** to disconnect. Refreshing the tab also disconnects it.
 

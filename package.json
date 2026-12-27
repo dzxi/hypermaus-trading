@@ -1,6 +1,6 @@
 {
   "name": "hypermaus-trading",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "build:exe": "npm run build && node build-exe.mjs",
     "start": "npm run build && node server.mjs",
     "test": "node --test",
     "team": "node team.mjs"
