@@ -1,0 +1,24 @@
+{
+  "name": "hypermaus-trading",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "npm run build && node server.mjs",
+    "test": "node --test",
+    "team": "node team.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.0",
+    "hypergrok-trading-desk": "1.11.2",
+    "lightweight-charts": "5.4.0",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.6"
+  }
+}

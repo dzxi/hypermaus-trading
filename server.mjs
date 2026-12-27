@@ -1,0 +1,95 @@
+import { createServer } from 'node:http'
+import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { extname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
+
+const pin = randomBytes(8).toString('hex')
+let port = 4317
+const types = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+}
+export function messages(dir) {
+  const db = new DatabaseSync(join(dir, 'messages.db'), { readOnly: true })
+  try {
+    const names = new Map(),
+      threads = new Map()
+    for (const file of ['bots', 'groups']) {
+      for (const item of JSON.parse(readFileSync(join(dir, file + '.json'), 'utf8'))) {
+        const author = { bot: item.name, color: item.color }
+        names.set(item.id, author)
+        for (const t of [item, ...(item.tasks || [])]) threads.set(t.threadId, author)
+      }
+    }
+    return db
+      .prepare(
+        `SELECT id,at,text,thread_id,json_extract(json,'$.botId') AS botId
+      FROM messages WHERE role='bot' AND kind IN ('text','options','digest') AND length(text)>0 ORDER BY at DESC`,
+      )
+      .all()
+      .map(({ id, at, text, thread_id, botId }) => ({
+        id,
+        at,
+        text,
+        ...(names.get(botId) ?? threads.get(thread_id) ?? { bot: 'MausBot' }),
+      }))
+  } finally {
+    db.close()
+  }
+}
+
+const server = createServer((req, res) => {
+  const send = (status, body = '', type = 'text/plain') => {
+    res.writeHead(status, {
+      'Content-Type': type + '; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy':
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz; frame-ancestors 'none'; base-uri 'none'",
+    })
+    res.end(body)
+  }
+  if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host) || req.method !== 'GET')
+    return send(403)
+  const file = req.url.split('?')[0]
+  if (file === '/api/messages') {
+    if (req.headers['x-desk-code'] !== pin)
+      return send(403, 'Enter the current MausBot code printed in the server window.')
+    try {
+      return send(200, JSON.stringify(messages(join(homedir(), '.openmausbot'))), 'application/json')
+    } catch {
+      return send(
+        503,
+        'Cannot read the local OpenMausBot message store. Check the installation and permissions.',
+      )
+    }
+  }
+  if (file !== '/' && file !== '/mouse.svg' && !/^\/assets\/[\w.-]+$/.test(file)) return send(404)
+  try {
+    const path = 'dist' + (file === '/' ? '/index.html' : file)
+    send(200, readFileSync(path), types[extname(path)])
+  } catch {
+    send(404)
+  }
+})
+if (import.meta.main) {
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE' && port < 4320) server.listen(++port, '127.0.0.1')
+    else throw error
+  })
+  server.on('listening', () => {
+    const url = 'http://127.0.0.1:' + port
+    if (process.argv.includes('--open') && process.platform === 'win32')
+      execFile('rundll32.exe', ['url.dll,FileProtocolHandler', url])
+    console.log('HyperMaus Trading   ' + url)
+    console.log('Private local MausBot feed code (changes on restart): ' + pin)
+  })
+  server.listen(port, '127.0.0.1')
+}
