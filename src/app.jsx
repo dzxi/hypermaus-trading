@@ -17,6 +17,7 @@ import { useDesk } from './data'
 import { openTrade, settle, price, usd, signed, pct } from './desk'
 import { Stats, Feed, Modal, Coin, tint, IconButton, Spark, Avatar } from './ui'
 import { Chart } from './Chart'
+import { Account, Connect, Setup, firstDialog, rememberSetup } from './Setup'
 
 const tabs = ['Positions', 'Open orders', 'Trade history']
 function Ledger({ account: a, tab, setTab, onMarket, onClose, paper, standalone = false }) {
@@ -266,109 +267,9 @@ function Ticket({ d, coin, close, finish }) {
     </form>
   )
 }
-function Account({ network, user, apply }) {
-  const [choice, set] = useState(network),
-    [address, edit] = useState(user)
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        apply(choice, choice === 'Paper' ? '' : address.trim())
-      }}
-    >
-      <div className="segments">
-        {['Paper', 'Mainnet', 'Testnet'].map((n) => (
-          <button key={n} type="button" className={choice === n ? 'on' : ''} onClick={() => set(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      {choice === 'Paper' ? (
-        <p>
-          Practice with simulated quotes, desk messages and positions. Paper trades are stored in this
-          browser.
-        </p>
-      ) : (
-        <>
-          <p>
-            View Hyperliquid markets and optionally track a public account. Only the standard perpetuals
-            account is shown. Orders are disabled.
-          </p>
-          <label>
-            Public account address (optional)
-            <input
-              placeholder="0x…"
-              pattern="0x[a-fA-F0-9]{40}"
-              title="Enter a 42-character public address"
-              value={address}
-              onChange={(e) => edit(e.target.value)}
-            />
-          </label>
-          <p>
-            Use the main or sub-account address. Never enter a private key. The public address is sent
-            directly to Hyperliquid and held in this tab.
-          </p>
-        </>
-      )}
-      <button className="primary">{choice === 'Paper' ? 'Use paper account' : 'View ' + choice}</button>
-    </form>
-  )
-}
-function Connect({ code, save }) {
-  const [pin, set] = useState(''),
-    [error, warn] = useState('')
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault()
-        try {
-          const r = await fetch('/api/messages', { headers: { 'X-Desk-Code': pin.trim() } })
-          if (!r.ok) throw Error(await r.text())
-          save(pin.trim())
-        } catch (err) {
-          warn(err.message)
-        }
-      }}
-    >
-      <p>
-        Display bot replies across local OpenMausBot conversations, including non-trading threads. The
-        feed refreshes every 10 seconds. Messages stay on this computer.
-      </p>
-      {code ? (
-        <button type="button" className="primary" onClick={() => save('')}>
-          Disconnect local feed
-        </button>
-      ) : (
-        <>
-          <label>
-            Local feed code
-            <input
-              type="password"
-              autoComplete="off"
-              required
-              placeholder="Code from the server window"
-              value={pin}
-              onChange={(e) => set(e.target.value)}
-            />
-          </label>
-          <p>
-            Enter the code printed in the HyperMaus Trading window. This
-            read-only connection ends when you refresh the page.
-          </p>
-          {error && (
-            <p className="red" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="primary">Show local messages</button>
-        </>
-      )}
-    </form>
-  )
-}
 function App() {
-  const [dialog, show] = useState(''),
-    [network, setNetwork] = useState('Paper'),
+  const [dialog, show] = useState(firstDialog),
+    [network, setNetwork] = useState('Mainnet'),
     [user, watch] = useState(''),
     [coin, select] = useState('BTC'),
     [frame, setFrame] = useState('1h'),
@@ -390,6 +291,12 @@ function App() {
     return () => clearTimeout(id)
   }, [toast])
   const close = () => show('')
+  function applyAccount(n, u) {
+    setNetwork(n)
+    watch(u)
+    select('BTC')
+    setTab(0)
+  }
   function choose(c) {
     if (!d.markets.some((m) => m.coin === c)) {
       notify('Market unavailable on this network.')
@@ -511,7 +418,15 @@ function App() {
           {toast}
         </div>
       )}
-      {dialog && (
+      {dialog === 'Setup' ? (
+        <Setup
+          {...{ network, user, code, connect, applyAccount, d }}
+          done={() => {
+            if (!rememberSetup(true)) notify('Browser storage unavailable. Setup may appear again.')
+            close()
+          }}
+        />
+      ) : dialog && (
         <Modal
           title={dialog}
           close={close}
@@ -533,16 +448,23 @@ function App() {
               network={network}
               user={user}
               apply={(n, u) => {
-                setNetwork(n)
-                watch(u)
-                select('BTC')
-                setTab(0)
+                applyAccount(n, u)
                 close()
               }}
             />
           )}
           {dialog === 'Settings' && (
             <div className="choices">
+              <button onClick={() => {
+                rememberSetup(false)
+                show('Setup')
+              }}>
+                <img src="/mouse.svg" width="20" alt="" />
+                Reset setup
+                <span className="spacer" />
+                <ArrowRight />
+              </button>
+              <p>Reopen the guide. Your bots and paper trades stay intact.</p>
               <button onClick={() => show('Account')}>
                 <ShieldCheck />
                 Account
@@ -570,8 +492,7 @@ function App() {
                 >
                   HyperGrok desk
                 </a>{' '}
-                by Andrew Wilkinson and Galleon Labs. Use the team setup option in the HyperMaus Trading
-                window or Setup.cmd to prepare the seven OpenMausBot roles.
+                by Andrew Wilkinson and Galleon Labs. Use Settings → Reset setup or Setup.cmd to prepare the seven OpenMausBot roles.
               </p>
             </div>
           )}

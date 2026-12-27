@@ -59,9 +59,28 @@ const server = createServer((req, res) => {
     })
     res.end(body)
   }
-  if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host) || req.method !== 'GET')
-    return send(403)
+  if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host)) return send(403)
   const file = req.url.split('?')[0]
+  if (file === '/api/setup') {
+    if (req.headers['x-desk-code'] !== pin) return send(403, 'Check the code in the HyperMaus window.')
+    if (req.method === 'POST') {
+      if (req.headers.origin !== 'http://' + req.headers.host) return send(403)
+      const action = req.headers['x-setup-action']
+      if (action !== 'preview' && action !== 'install') return send(400)
+      if (busy()) return send(409, 'Another setup is running. Wait for it to finish.')
+      try {
+        if (action === 'install' && (
+          setup.state !== 'review' || req.headers['x-plan-id'] !== setup.id ||
+          Date.now() >= setup.expires || !manifest.equals(readFileSync(join(deskDir(), 'hypermaus.local.json')))
+        )) return send(409, 'The plan changed or expired. Preview again.')
+        runSetup(action)
+      } catch {
+        return send(500, 'Could not prepare the desk files. Check folder access and preview again.')
+      }
+    } else if (req.method !== 'GET') return send(405)
+    return send(200, JSON.stringify(setup), 'application/json')
+  }
+  if (req.method !== 'GET') return send(403)
   if (file === '/api/messages') {
     if (req.headers['x-desk-code'] !== pin)
       return send(403, 'Enter the current MausBot code printed in the server window.')
@@ -86,19 +105,67 @@ const server = createServer((req, res) => {
   }
 })
 
-function setupTeam() {
-  const cwd = join(process.env.LOCALAPPDATA, 'HyperMaus Trading', 'desk')
+let setup = { state: 'idle' }
+let manifest, consoleSetup
+const busy = () => consoleSetup || setup.state === 'previewing' || setup.state === 'installing'
+const deskDir = () => packaged ? join(process.env.LOCALAPPDATA, 'HyperMaus Trading', 'desk') : import.meta.dirname
+
+function prepareDesk() {
+  if (!packaged) return
   for (const asset of sea.getAssetKeys()) {
     if (!asset.startsWith('desk/')) continue
-    const file = join(cwd, asset.slice(5))
+    const file = join(deskDir(), asset.slice(5))
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, new Uint8Array(sea.getAsset(asset)))
   }
-  const child = spawn(process.env.ComSpec, ['/d', '/c', 'setup.cmd'], { cwd, stdio: 'inherit' })
+}
+
+function runSetup(action) {
+  const preview = action === 'preview'
+  if (preview) prepareDesk()
+  const script = packaged ? 'setup.cmd' : 'Set up MausBot.cmd'
+  const flag = preview ? '--web-preview' : '--web-install'
+  const child = spawn(process.env.ComSpec, ['/d', '/c', 'call', '"' + script + '"', flag], {
+    cwd: deskDir(), windowsHide: true, windowsVerbatimArguments: true, stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  setup = { state: preview ? 'previewing' : 'installing', output: '' }
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8')
+    stream.on('data', chunk => { setup.output += chunk })
+  }
+  child.on('error', () => { setup.output += 'Could not launch Windows setup.' })
+  child.on('close', code => {
+    setup.state = 'failed'
+    if (code !== 0) return
+    if (!preview) {
+      setup.state = 'installed'
+      return
+    }
+    try {
+      manifest = readFileSync(join(deskDir(), 'hypermaus.local.json'))
+      setup.id = randomBytes(16).toString('hex')
+      setup.expires = Date.now() + 300000
+      setup.state = 'review'
+    } catch {
+      setup.output += 'Could not read the generated team file.'
+    }
+  })
+}
+
+function setupTeam() {
+  prepareDesk()
+  setup = { state: 'idle' }
+  const child = spawn(process.env.ComSpec, ['/d', '/c', 'setup.cmd'], { cwd: deskDir(), stdio: 'inherit' })
+  consoleSetup = true
+  child.on('close', () => { consoleSetup = false })
   child.on('error', (error) => console.error('Could not launch team setup.', error.message))
 }
 
 if (packaged || import.meta.main) {
+  if (process.argv.includes('--desktop')) {
+    process.stdin.on('end', () => process.exit())
+    process.stdin.resume()
+  }
   server.on('error', (error) => {
     if (error.code === 'EADDRINUSE' && port < 4320) server.listen(++port, '127.0.0.1')
     else throw error
@@ -118,7 +185,7 @@ if (packaged || import.meta.main) {
         },
       )
     console.log('HyperMaus Trading   ' + url)
-    console.log('Private local MausBot feed code (changes on restart): ' + pin)
+    console.log('Private local MausBot setup and feed code (changes on restart): ' + pin)
     console.log('Keep this window open while using the dashboard. Press Ctrl+C to exit.')
     if (packaged && process.stdin.isTTY) {
       console.log('To set up the seven OpenMausBot roles, type setup and press Enter.')
@@ -126,6 +193,7 @@ if (packaged || import.meta.main) {
       input.on('SIGINT', () => process.exit())
       input.on('line', (line) => {
         if (line.trim().toLowerCase() !== 'setup') return
+        if (busy()) return console.log('Web setup is running. Wait for it to finish.')
         input.close()
         try {
           setupTeam()

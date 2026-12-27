@@ -33,11 +33,11 @@ function Canvas({ bars, trades, coin, frame, line, ma, volume, entry, reset }) {
       autoSize: true,
       layout: {
         background: { color: 'transparent' },
-        textColor: '#8b96a8',
+        textColor: '#989898',
         fontFamily: 'Inter Variable, sans-serif',
         fontSize: 11,
       },
-      grid: { vertLines: { color: '#20262f' }, horzLines: { color: '#20262f' } },
+      grid: { vertLines: { color: '#282828' }, horzLines: { color: '#282828' } },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: {
         borderVisible: false,

@@ -65,7 +65,7 @@ export function Coin({ coin }) {
   return <span className="coin">{logos[coin] || coin[0]}</span>
 }
 const faces = import.meta.glob('./faces/*.webp', { eager: true, import: 'default', query: '?inline' })
-const roleColors = {
+export const roleColors = {
   'Desk Lead': 'green',
   'Market Analyst': 'teal',
   'Risk Manager': 'purple',
@@ -90,17 +90,21 @@ export function Modal({ title, children, close, wide = false }) {
   }, [])
   return (
     <dialog
+      aria-label={title}
       className={wide ? 'wide' : ''}
       ref={ref}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close?.()
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close()
+        if (e.target === ref.current) close?.()
       }}
     >
       <div className="dialog-inner">
         <header>
           <h2>{title}</h2>
-          <IconButton title="Close dialog" icon={X} onClick={close} />
+          {close && <IconButton title="Close dialog" icon={X} onClick={close} />}
         </header>
         {children}
       </div>
